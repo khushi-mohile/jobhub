@@ -2,6 +2,35 @@
 
 JobHub is a job board built with Next.js, TypeScript, and MongoDB. Candidates can browse and filter listings, create a profile, get personalized recommendations, and track applications. Ollama runs the model locally for recommendation ranking and editable cover letter drafts.
 
+## Features
+
+### Job discovery
+
+- Browse featured jobs and search by title, company, or skill.
+- Filter listings by category and job type, then open a job to see its details and required skills.
+
+### Candidate profile and AI
+
+- Save a headline, experience, education, projects, job expectations, preferred role, and skills in **My Profile**.
+- Get exact recommendations based on the preferred role and all saved skills. Ollama ranks the shortlist using the saved profile, with a built-in ranking available when the model is offline.
+- Browse **Related Jobs** to see partial matches and which skills each posting doesn’t list.
+- Generate an editable cover letter draft from the saved profile and selected job description.
+
+### Applications and admin review
+
+- Register, sign in, submit applications, and track their status from the candidate dashboard.
+- Review applications in a separate admin dashboard and update their status to Submitted, Reviewing, Shortlisted, or Rejected.
+
+## Skills and technologies used
+
+| Area | Skills and technologies |
+| --- | --- |
+| Frontend | React, TypeScript, Tailwind CSS, responsive layouts, and form handling |
+| Full-stack development | Next.js App Router, server and client components, and REST API routes |
+| Database | MongoDB and the Node.js driver for queries, persistence, and demo data seeding |
+| Authentication | Signed session cookies, scrypt password hashing, and separate candidate and admin access |
+| AI integration | Ollama, Qwen2.5 1.5B, prompt design, structured response validation, and fallback ranking |
+
 ## Run the local demo
 
 You’ll need Git, Node.js 22 or newer, [MongoDB Community Server](https://www.mongodb.com/docs/manual/installation/), and [Ollama](https://ollama.com/download). Start MongoDB and Ollama on your machine before running JobHub.
