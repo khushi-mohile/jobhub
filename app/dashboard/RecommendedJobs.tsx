@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import JobCard from "@/app/components/JobCard";
 import type { JobRecommendation } from "@/lib/job-recommendations";
@@ -11,30 +11,16 @@ type Result = {
   related: JobRecommendation[];
 };
 
-export default function RecommendedJobs() {
-  const [result, setResult] = useState<Result | null>(null);
-  const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadRecommendations() {
-      try {
-        const response = await fetch("/api/ai/recommendations", { signal: controller.signal, cache: "no-store" });
-        const data = await response.json();
-        if (!controller.signal.aborted) {
-          if (response.ok) setResult(data);
-          else setError(data.message ?? "Unable to load recommendations. Try again.");
-        }
-      } catch {
-        if (!controller.signal.aborted) setError("Unable to load recommendations. Try again.");
-      }
-    }
-
-    void loadRecommendations();
-    return () => controller.abort();
-  }, [attempt]);
+export default function RecommendedJobs({ userId }: { userId: string }) {
+  const { data: result, error, isFetching, refetch } = useQuery({
+    queryKey: ["recommendations", userId],
+    queryFn: async ({ signal }): Promise<Result> => {
+      const response = await fetch("/api/ai/recommendations", { signal, cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message ?? "Unable to load recommendations. Try again.");
+      return data;
+    },
+  });
 
   return (
     <section className="mt-8 rounded-2xl border border-[#DCE7D8] bg-[#F0F0E6] p-5 sm:p-6" aria-labelledby="recommended-jobs">
@@ -44,13 +30,10 @@ export default function RecommendedJobs() {
           {result?.source === "profile-required" ? "Complete my profile" : "Edit my profile"}
         </Link>
       </div>
-      {error ? (
+      {error && !isFetching ? (
         <div role="alert" className="mt-4 text-sm text-red-700">
-          <p>{error}</p>
-          <button type="button" className="mt-2 font-semibold underline" onClick={() => {
-            setError("");
-            setAttempt((value) => value + 1);
-          }}>Try again</button>
+          <p>{error.message}</p>
+          <button type="button" className="mt-2 font-semibold underline" onClick={() => void refetch()}>Try again</button>
         </div>
       ) : (
         <p role="status" className="mt-3 text-sm text-[#647067]">

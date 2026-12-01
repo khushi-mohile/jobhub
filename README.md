@@ -25,7 +25,8 @@ JobHub is a job board built with Next.js, TypeScript, and MongoDB. Candidates ca
 
 | Area | Skills and technologies |
 | --- | --- |
-| Frontend | React, TypeScript, Tailwind CSS, responsive layouts, and form handling |
+| Frontend | React, TypeScript, Tailwind CSS, responsive layouts, React Hook Form, and Zod |
+| State and server data | Zustand for shared job filters and TanStack Query for paginated listings and recommendation caching |
 | Full-stack development | Next.js App Router, server and client components, and REST API routes |
 | Database | MongoDB and the Node.js driver for queries, persistence, and demo data seeding |
 | Authentication | Signed session cookies, scrypt password hashing, and separate candidate and admin access |

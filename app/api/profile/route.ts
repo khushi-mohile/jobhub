@@ -23,6 +23,7 @@ export async function PUT(request: Request) {
     const result = await db.collection("users").updateOne(
       { _id: new ObjectId(user.id) },
       { $set: { jobProfile: profile }, $unset: { jobPreferences: "" } },
+      { ignoreUndefined: true },
     );
     if (!result.matchedCount) {
       return NextResponse.json({ message: "Please log in again." }, { status: 401 });

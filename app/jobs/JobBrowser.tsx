@@ -2,6 +2,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { emptyJobFilters, useJobFilters } from "@/app/components/AppProviders";
 import Link from "next/link";
 import JobCard from "@/app/components/JobCard";
 import JobsNavigation from "@/app/components/JobsNavigation";
@@ -13,115 +15,59 @@ export default function JobBrowser({ signedIn, initialSearch, initialCategory, i
   initialCategory: string;
   initialType: string;
 }) {
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [search, setSearch] = useState(initialSearch);
-  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
-  const [category, setCategory] = useState(initialCategory);
-  const [type, setType] = useState(initialType);
+  const source = initialSearch || initialCategory || initialType
+    ? JSON.stringify([initialSearch, initialCategory, initialType])
+    : null;
+  const saved = useJobFilters((state) => state.filters);
+  const savedSource = useJobFilters((state) => state.source);
+  const update = useJobFilters((state) => state.update);
+  const filters = source && source !== savedSource
+    ? { search: initialSearch, category: initialCategory, type: initialType }
+    : saved;
+  const { search, category, type } = filters;
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
 
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
+  useEffect(() => {
+    if (source && source !== savedSource) {
+      update({ search: initialSearch, category: initialCategory, type: initialType }, source);
+    }
+  }, [source, savedSource, initialSearch, initialCategory, initialType, update]);
 
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState("");
-  const [retryCount, setRetryCount] = useState(0);
-
-  // Debounce search by 500ms
   useEffect(() => {
     if (search === debouncedSearch) return;
-    const timer = setTimeout(() => {
-      setPage(1);
-      setDebouncedSearch(search);
-    }, 500);
-
+    const timer = setTimeout(() => setDebouncedSearch(search), 500);
     return () => clearTimeout(timer);
   }, [search, debouncedSearch]);
 
-  // Fetch jobs whenever search, filters, or page changes
-  useEffect(() => {
-    const controller = new AbortController();
+  const query = useInfiniteQuery({
+    queryKey: ["jobs", debouncedSearch.trim(), category, type],
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }): Promise<{
+      data: Job[];
+      currentPage: number;
+      hasMore: boolean;
+    }> => {
+      const params = new URLSearchParams({ page: String(pageParam) });
+      if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
+      if (category) params.set("category", category);
+      if (type) params.set("type", type);
 
-    async function fetchJobs() {
-      if (page === 1) {
-        setLoading(true);
-      } else {
-        setLoadingMore(true);
-      }
+      const response = await fetch(`/api/jobs?${params}`, { signal });
+      if (!response.ok) throw new Error("Unable to load jobs. Please try again.");
+      return response.json();
+    },
+    getNextPageParam: (lastPage) => lastPage.hasMore ? lastPage.currentPage + 1 : undefined,
+  });
 
-      setError("");
+  const jobs = query.data?.pages.flatMap((page) => page.data) ?? [];
+  const loading = query.isPending;
+  const error = query.error?.message;
+  const hasMore = query.hasNextPage;
+  const loadingMore = query.isFetchingNextPage;
 
-      try {
-        const params = new URLSearchParams();
-
-        if (debouncedSearch.trim()) {
-          params.set("search", debouncedSearch.trim());
-        }
-
-        if (category) {
-          params.set("category", category);
-        }
-
-        if (type) {
-          params.set("type", type);
-        }
-
-        // Send the current page to the backend
-        params.set("page", String(page));
-
-        const response = await fetch(
-          `/api/jobs?${params.toString()}`,
-          { signal: controller.signal }
-        );
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch jobs.");
-        }
-
-        const result: {
-          success: boolean;
-          count: number;
-          totalJobs: number;
-          currentPage: number;
-          totalPages: number;
-          hasMore: boolean;
-          data: Job[];
-        } = await response.json();
-
-        // Replace jobs on page 1, append jobs on later pages
-        setJobs((currentJobs) =>
-          page === 1
-            ? result.data
-            : [...currentJobs, ...result.data]
-        );
-
-        setHasMore(result.hasMore);
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") {
-          return;
-        }
-
-        setError("Unable to load jobs. Please try again.");
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-          setLoadingMore(false);
-        }
-      }
-    }
-
-    fetchJobs();
-
-    return () => controller.abort();
-  }, [debouncedSearch, category, type, page, retryCount]);
-
-  // Reset filters and pagination
   function clearFilters() {
-    setSearch("");
+    update(emptyJobFilters, source);
     setDebouncedSearch("");
-    setCategory("");
-    setType("");
-    setPage(1);
   }
 
   return (
@@ -149,7 +95,7 @@ export default function JobBrowser({ signedIn, initialSearch, initialCategory, i
           <input
             type="text"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => update({ ...filters, search: event.target.value }, source)}
             placeholder="Search job title, company, or skills..."
             aria-label="Search jobs"
             className="min-h-12 flex-1 rounded-xl border border-[#DCE7D8] bg-white px-4 outline-none focus:border-[#214E3D]"
@@ -158,8 +104,7 @@ export default function JobBrowser({ signedIn, initialSearch, initialCategory, i
           <select
             value={category}
             onChange={(event) => {
-              setCategory(event.target.value);
-              setPage(1);
+              update({ ...filters, category: event.target.value }, source);
             }}
             aria-label="Filter by category"
             className="min-h-12 rounded-xl border border-[#DCE7D8] bg-white px-4 outline-none focus:border-[#214E3D]"
@@ -180,8 +125,7 @@ export default function JobBrowser({ signedIn, initialSearch, initialCategory, i
           <select
             value={type}
             onChange={(event) => {
-              setType(event.target.value);
-              setPage(1);
+              update({ ...filters, type: event.target.value }, source);
             }}
             aria-label="Filter by job type"
             className="rounded-lg border border-[#D8D5C9] bg-white px-4 py-3"
@@ -208,7 +152,7 @@ export default function JobBrowser({ signedIn, initialSearch, initialCategory, i
             <p className="text-red-700">{error}</p>
 
             <button
-              onClick={() => setRetryCount((count) => count + 1)}
+              onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}
               className="mt-3 font-semibold text-[#214E3D] underline"
             >
               Please try again
@@ -217,7 +161,7 @@ export default function JobBrowser({ signedIn, initialSearch, initialCategory, i
         )}
 
         {/* Job listings */}
-        {!loading && !error && (
+        {!loading && (!error || jobs.length > 0) && (
           <>
             <div className="mt-10 flex items-center justify-between gap-4">
               <h2 className="text-xl font-bold text-[#214E3D]">
@@ -267,9 +211,7 @@ export default function JobBrowser({ signedIn, initialSearch, initialCategory, i
             {hasMore && (
               <div className="mt-10 flex justify-center">
                 <button
-                  onClick={() =>
-                    setPage((currentPage) => currentPage + 1)
-                  }
+                  onClick={() => void query.fetchNextPage()}
                   disabled={loadingMore}
                   className="rounded-xl bg-[#214E3D] px-8 py-3 font-semibold text-white transition hover:bg-[#183B2E] disabled:opacity-50"
                 >

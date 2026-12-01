@@ -35,25 +35,6 @@ const roleFamilies = [
   ["designer", "design"],
 ];
 
-export function parsePreferences(value: unknown): JobPreferences | null {
-  if (!value || typeof value !== "object" || !("role" in value) || !("skills" in value)) {
-    return null;
-  }
-  const { role, skills } = value;
-  if (typeof role !== "string" || !role.trim() || role.length > 100 ||
-      !Array.isArray(skills) || !skills.length || skills.length > 20 ||
-      !skills.every((skill): skill is string =>
-        typeof skill === "string" && Boolean(skill.trim()) && skill.length <= 60
-      )) {
-    return null;
-  }
-  const uniqueSkills = new Map<string, string>();
-  for (const skill of skills) {
-    if (!uniqueSkills.has(normalize(skill))) uniqueSkills.set(normalize(skill), skill.trim());
-  }
-  return { role: role.trim(), skills: [...uniqueSkills.values()] };
-}
-
 export async function matchJobs(
   jobs: AsyncIterable<RecommendationJob>,
   preferences: JobPreferences,

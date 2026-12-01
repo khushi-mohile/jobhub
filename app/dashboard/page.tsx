@@ -16,7 +16,7 @@ export default async function DashboardPage() {
 
     return (
         <MyApplications
-            recommendations={<RecommendedJobs />}
+            recommendations={<RecommendedJobs userId={user.id} />}
             user={{
                 name: user.name,
                 email: user.email,
