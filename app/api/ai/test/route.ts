@@ -13,13 +13,14 @@ export async function GET() {
   }
 
   try {
-    const response = await fetch("http://localhost:11434/api/chat", {
+    const baseUrl = process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434";
+    const response = await fetch(new URL("/api/chat", baseUrl), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "qwen2.5:1.5b",
+        model: process.env.OLLAMA_MODEL || "qwen2.5:1.5b",
         messages: [
           {
             role: "user",

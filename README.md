@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# JobHub
 
-## Getting Started
+JobHub is a job board built with Next.js, TypeScript, and MongoDB. Candidates can browse and filter listings, create a profile, get personalized recommendations, and track applications. Ollama runs the model locally for recommendation ranking and editable cover letter drafts.
 
-First, run the development server:
+## Run the local demo
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+You’ll need Git, Node.js 22 or newer, [MongoDB Community Server](https://www.mongodb.com/docs/manual/installation/), and [Ollama](https://ollama.com/download). Start MongoDB and Ollama on your machine before running JobHub.
+
+### 1. Install the project
+
+```sh
+git clone https://github.com/khushi-mohile/jobhub.git
+cd jobhub
+npm ci
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Configure the local environment
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Create a file named `.env.local` in the project root and copy the contents of [`.env.example`](.env.example) into it. The defaults point to MongoDB on port 27017 and Ollama on port 11434. Generate a session secret and paste the output after `USER_SESSION_SECRET=` in `.env.local`:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
 
-## Learn More
+### 3. Download the model and load sample jobs
 
-To learn more about Next.js, take a look at the following resources:
+```sh
+ollama pull qwen2.5:1.5b
+npm run seed:demo
+npm run dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+If Ollama isn’t already running, start the Ollama app or run `ollama serve` in a separate terminal. The seed command adds three fictional listings to the `jobhub` database configured in `.env.local`. Running it again reuses the existing demo listings.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 4. Try the AI features
 
-## Deploy on Vercel
+1. Open [JobHub](http://localhost:3000), sign up with a local test account, and go to **My Profile**.
+2. Set **Preferred role** to `React Developer` and **Skills** to `React, Next, JS`. Optionally add a project, such as “Built a recipe finder with React and Next.js.” Save the profile.
+3. Under **Recommended Jobs**, look for **React Developer** and **React and Next.js Engineer**. **Ranked with AI using your profile** confirms Ollama returned a valid ranking. Under **Related Jobs**, **React Frontend Developer** shows why it fell short of an exact match.
+4. Open one of the demo listings, choose **Apply Now**, then click **Draft with AI** beside the empty cover letter field. The draft appears in the text area for review and editing.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### If AI doesn’t respond
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Open the development-only [Ollama test endpoint](http://localhost:3000/api/ai/test). A successful check returns `"success": true` with a model response. If it fails, make sure Ollama is running and use `ollama list` to check that the configured model is installed. If recommendations show **Ranked by your preferred role and skills**, JobHub used its built-in ranking. Related Jobs also works with Ollama offline.
